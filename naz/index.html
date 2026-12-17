@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Назым и цветы</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --sky:#cfeefc; --grass:#7fcf7a; --grass2:#62b85f; --ink:#3b2a44; --pink:#ff6fa5; --paper:#fff8ef; --line:#e9d5c2;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --sky:#27345a; --grass:#3f8a4f; --grass2:#2f7140; --ink:#f3e8ff; --paper:#3a2f48; --line:#5b4a70; color-scheme: dark; }
+}
+:root[data-theme="dark"]{ --sky:#27345a; --grass:#3f8a4f; --grass2:#2f7140; --ink:#f3e8ff; --paper:#3a2f48; --line:#5b4a70; color-scheme: dark; }
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--ink);font-family:"Comic Sans MS","Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+h1{margin:0;font-size:clamp(20px,5vw,30px)}
+.hud{display:flex;gap:14px;align-items:center;font-size:clamp(16px,4vw,22px);font-weight:bold}
+.bar{width:min(220px,40vw);height:14px;border-radius:8px;background:var(--paper);border:2px solid var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--pink);transition:width .2s}
+canvas{width:min(100%,640px);aspect-ratio:4/3;max-height:62vh;border-radius:18px;border:4px solid var(--ink);background:var(--grass);touch-action:none}
+.hint{font-size:14px;opacity:.8;margin:0}
+.made{font-size:15px;font-weight:bold;margin:0}
+#overlay{position:fixed;inset:0;background:rgba(30,15,40,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#overlay.show{display:flex}
+.letter{background:var(--paper);color:var(--ink);width:min(560px,100%);max-height:88vh;border-radius:14px;border:3px solid var(--line);padding:20px 20px 16px;display:flex;flex-direction:column;gap:10px;animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(.6) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+.letter h2{margin:0;font-size:22px}
+.text{overflow:auto;font-size:17px;line-height:1.5;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:10px 0}
+.letter button{align-self:flex-end;background:var(--pink);color:#fff;border:0;border-radius:20px;padding:10px 20px;font:inherit;font-size:16px;cursor:pointer}
+.letter button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.letter{animation:none}}
+</style>
+</head>
+<body>
+<h1>Назым Болатова собирает цветы</h1>
+<div class="hud"><span>Цветы: <span id="count">0</span>/20</span><div class="bar"><i id="fill"></i></div></div>
+<canvas id="c" width="640" height="480" aria-label="Игровое поле"></canvas>
+<p class="hint">Стрелки или WASD, на телефоне — води пальцем по полю.</p>
+<p class="made">Сделано: zamashovvv___</p>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-label="Письмо">
+  <div class="letter">
+    <h2>Письмо для Назым</h2>
+    <div class="text" id="letterText"></div>
+    <button id="again">Играть ещё раз</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var GOAL = 20;
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  var countEl = document.getElementById('count'), fillEl = document.getElementById('fill');
+  var overlay = document.getElementById('overlay');
+  var colors = ['#ff6fa5','#ffd23f','#ffffff','#b78cff','#ff8a3d'];
+
+  var player, flowers, score, keys, target, done, t;
+
+  function rnd(a,b){ return a + Math.random()*(b-a); }
+
+  function spawnFlower(){
+    var f;
+    do { f = { x: rnd(30,W-30), y: rnd(40,H-30), c: colors[Math.floor(rnd(0,colors.length))], ph: rnd(0,6.28) }; }
+    while (player && Math.hypot(f.x-player.x, f.y-player.y) < 70);
+    return f;
+  }
+
+  function reset(){
+    player = { x: W/2, y: H/2, dir: 1 };
+    score = 0; keys = {}; target = null; done = false; t = 0;
+    flowers = [];
+    for (var i=0;i<6;i++) flowers.push(spawnFlower());
+    update_hud();
+    overlay.classList.remove('show');
+  }
+
+  function update_hud(){
+    countEl.textContent = score;
+    fillEl.style.width = (score/GOAL*100) + '%';
+  }
+
+  function showLetter(){
+    var phrase = 'я люблю тебя, прости';
+    var parts = [];
+    for (var i=0;i<100;i++) parts.push(phrase);
+    document.getElementById('letterText').textContent = parts.join('. ') + '.';
+    overlay.classList.add('show');
+    document.getElementById('again').focus();
+  }
+
+  window.addEventListener('keydown', function(e){
+    var k = e.key.toLowerCase();
+    if (['arrowup','arrowdown','arrowleft','arrowright'].indexOf(k) > -1) e.preventDefault();
+    keys[k] = true; target = null;
+  });
+  window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
+
+  function pointer(e){
+    var r = cv.getBoundingClientRect();
+    target = { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H };
+  }
+  cv.addEventListener('pointerdown', pointer);
+  cv.addEventListener('pointermove', function(e){ if (e.buttons || e.pointerType==='touch') pointer(e); });
+
+  document.getElementById('again').addEventListener('click', reset);
+
+  function step(){
+    if (done) return;
+    var sp = 3.2, dx = 0, dy = 0;
+    if (keys['arrowleft']||keys['a']) dx -= 1;
+    if (keys['arrowright']||keys['d']) dx += 1;
+    if (keys['arrowup']||keys['w']) dy -= 1;
+    if (keys['arrowdown']||keys['s']) dy += 1;
+    if (target){
+      var vx = target.x-player.x, vy = target.y-player.y, d = Math.hypot(vx,vy);
+      if (d > 4){ dx = vx/d; dy = vy/d; }
+    }
+    var l = Math.hypot(dx,dy) || 1;
+    if (dx||dy){ player.x += dx/l*sp; player.y += dy/l*sp; if (dx) player.dir = dx>0?1:-1; }
+    player.x = Math.max(18, Math.min(W-18, player.x));
+    player.y = Math.max(30, Math.min(H-14, player.y));
+
+    for (var i=flowers.length-1;i>=0;i--){
+      if (Math.hypot(flowers[i].x-player.x, flowers[i].y-(player.y-10)) < 26){
+        flowers.splice(i,1); score++; update_hud();
+        if (score >= GOAL){ done = true; setTimeout(showLetter, 350); return; }
+        flowers.push(spawnFlower());
+      }
+    }
+  }
+
+  function drawFlower(f){
+    var sway = Math.sin(t/20 + f.ph)*2;
+    ctx.strokeStyle = '#2f8f3a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(f.x, f.y+16); ctx.lineTo(f.x+sway, f.y); ctx.stroke();
+    ctx.fillStyle = f.c;
+    for (var a=0;a<5;a++){
+      var ang = a*1.2566;
+      ctx.beginPath(); ctx.arc(f.x+sway+Math.cos(ang)*7, f.y+Math.sin(ang)*7, 6, 0, 6.28); ctx.fill();
+    }
+    ctx.fillStyle = '#ffb703';
+    ctx.beginPath(); ctx.arc(f.x+sway, f.y, 5, 0, 6.28); ctx.fill();
+  }
+
+  function drawGirl(){
+    var x = player.x, y = player.y, bob = Math.sin(t/6)*1.5;
+    ctx.save(); ctx.translate(x, y+bob); ctx.scale(player.dir,1);
+    ctx.fillStyle = '#ff6fa5';            // платье
+    ctx.beginPath(); ctx.moveTo(-12,-4); ctx.lineTo(12,-4); ctx.lineTo(17,16); ctx.lineTo(-17,16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd9b8';            // ножки
+    ctx.fillRect(-8,16,5,8); ctx.fillRect(3,16,5,8);
+    ctx.fillStyle = '#3b2a44';            // волосы
+    ctx.beginPath(); ctx.arc(0,-18,15,0,6.28); ctx.fill();
+    ctx.fillRect(-15,-18,7,26); ctx.fillRect(8,-18,7,26);
+    ctx.fillStyle = '#ffd9b8';            // лицо
+    ctx.beginPath(); ctx.arc(0,-16,11,0,6.28); ctx.fill();
+    ctx.fillStyle = '#3b2a44';            // глаза и улыбка
+    ctx.fillRect(-5,-18,2.5,3); ctx.fillRect(3,-18,2.5,3);
+    ctx.strokeStyle = '#c4455f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0,-13,4,0.2,2.9); ctx.stroke();
+    ctx.fillStyle = '#ffd23f';            // бантик
+    ctx.beginPath(); ctx.arc(-11,-28,5,0,6.28); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(){
+    t++;
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--grass').trim() || '#7fcf7a';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--grass2').trim() || '#62b85f';
+    for (var i=0;i<40;i++){ var gx = (i*97)%W, gy = (i*61)%H; ctx.fillRect(gx,gy,3,8); }
+    var all = flowers.slice(); all.sort(function(a,b){return a.y-b.y;});
+    all.forEach(drawFlower);
+    drawGirl();
+  }
+
+  function loop(){ step(); draw(); requestAnimationFrame(loop); }
+  reset(); loop();
+})();
+</script>
+</body>
+</html>
